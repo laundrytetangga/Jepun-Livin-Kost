@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Ganti judul, deskripsi, dan og:* di bawah dengan data kost Anda (dibaca Google dan pratinjau WA/Facebook). -->
+<title>Kost Contoh, Singaraja, Bali: kamar mulai Rp1,65 jt/bulan</title>
+<meta name="description" content="Kost 8 kamar di Singaraja, Bali. Lihat kamar yang kosong dan yang segera kosong, lalu tanya langsung via WhatsApp.">
+<meta property="og:title" content="Kost Contoh, Singaraja: cek kamar kosong">
+<meta property="og:description" content="Kamar kosong dan jadwal kamar yang segera kosong, diperbarui rutin.">
+<meta property="og:type" content="website">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap">
+<style>
+:root{
+  --bg:#f3f7f6; --surface:#ffffff; --ink:#0e3b43; --muted:#566a6a; --line:#d3dedc;
+  --kosong:#12805c; --segera:#a85d00; --terisi:#7b8a89; --btn:#0e3b43; --btn-ink:#ffffff;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#0b1d20; --surface:#112a2e; --ink:#e6f1ef; --muted:#9db3b1; --line:#24444a;
+    --kosong:#4fc79b; --segera:#f0a447; --terisi:#7f9694; --btn:#e6f1ef; --btn-ink:#0b1d20;
+    color-scheme:dark;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.55 "Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:680px;margin:0 auto;padding:28px 18px 48px}
+h1{font-size:clamp(1.9rem,6vw,2.6rem);line-height:1.1;font-weight:800;margin:0 0 6px;letter-spacing:-.02em}
+.alamat{color:var(--muted);margin:0 0 22px}
+.ringkas{font-size:1.15rem;font-weight:600;margin:0 0 18px}
+.daftar{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.kamar{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;align-items:start;background:var(--surface);border:1px solid var(--line);border-left:6px solid var(--terisi);border-radius:10px;padding:14px 16px}
+.kamar.kosong{border-left-color:var(--kosong)}
+.kamar.segera{border-left-color:var(--segera)}
+.no{grid-row:1/5;font-size:2.6rem;font-weight:800;line-height:1;min-width:1.4ch;letter-spacing:-.03em}
+.status{font-weight:600}
+.kosong .status{color:var(--kosong)}
+.segera .status{color:var(--segera)}
+.terisi .status,.perbaikan .status{color:var(--muted)}
+.harga,.fasilitas{margin:0;color:var(--muted);font-size:.95rem}
+.wa{justify-self:start;margin-top:8px;display:inline-block;background:var(--btn);color:var(--btn-ink);text-decoration:none;font-weight:600;padding:10px 16px;border-radius:8px;min-height:44px;line-height:24px}
+.wa:hover{opacity:.9}
+a:focus-visible{outline:3px solid var(--segera);outline-offset:2px}
+.foto{display:flex;gap:8px;overflow-x:auto;margin:0 0 22px;padding:0;list-style:none}
+.foto img{height:150px;width:auto;border-radius:8px;display:block}
+footer{margin-top:28px;color:var(--muted);font-size:.9rem}
+footer a,.ringkas a{color:inherit}
+.pesan{padding:14px 16px;border:1px dashed var(--line);border-radius:10px;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+  <h1 id="nama">Kost Contoh</h1>
+  <p class="alamat" id="alamat"></p>
+  <ul class="foto" id="foto" hidden></ul>
+  <p class="ringkas" id="ringkas" aria-live="polite">Memuat ketersediaan kamar…</p>
+  <ul class="daftar" id="daftar"></ul>
+  <footer>
+    <p id="update"></p>
+    <p id="peta"></p>
+  </footer>
+</main>
+
+<script>
+/* ===== KONFIG: ubah bagian ini saja ===== */
+const KONFIG = {
+  namaKost: 'Jepun Livin',
+  alamat: 'Jl. Akasia XVI A, Gang Jepun No. 88',
+  waOwner: '6287754708780',          // format 62…, tanpa + atau spasi
+  csvUrl: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSZHZkRIRf6uP0K-O6vzJordQ2mTlai69j6NXwKI6BIn_huJdc0g55tKgXR3pbU0SQlIGnCt03gJf2Y/pub?gid=1182484584&single=true&output=csv',
+  mapsUrl: '',                        // link Google Maps kost (opsional)
+  foto: []                            // contoh: ['foto/depan.jpg','foto/kamar.jpg']
+};
+/* ======================================== */
+
+const $ = id => document.getElementById(id);
+const BULAN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+const rp = n => 'Rp' + Math.round(Number(n) || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const tgl = s => { const [y, m, d] = s.split('-').map(Number); return d + ' ' + BULAN[m - 1] + ' ' + y; };
+const wa = pesan => 'https://wa.me/' + KONFIG.waOwner + '?text=' + encodeURIComponent(pesan);
+
+function parseCSV(t) {
+  const rows = []; let r = [], c = '', q = false;
+  for (let i = 0; i < t.length; i++) {
+    const ch = t[i];
+    if (q) { if (ch === '"') { if (t[i + 1] === '"') { c += '"'; i++; } else q = false; } else c += ch; }
+    else if (ch === '"') q = true;
+    else if (ch === ',') { r.push(c); c = ''; }
+    else if (ch === '\n') { r.push(c); rows.push(r); r = []; c = ''; }
+    else if (ch !== '\r') c += ch;
+  }
+  if (c || r.length) { r.push(c); rows.push(r); }
+  return rows;
+}
+
+function kartu(k) {
+  const kelas = { 'Kosong': 'kosong', 'Segera kosong': 'segera', 'Terisi': 'terisi', 'Perbaikan': 'perbaikan' }[k.status] || 'terisi';
+  const teks = { kosong: 'Kosong, bisa langsung ditempati', segera: 'Kosong mulai ' + (k.tersedia ? tgl(k.tersedia) : 'segera'),
+                 terisi: 'Terisi', perbaikan: 'Sedang diperbaiki' }[kelas];
+  const li = document.createElement('li');
+  li.className = 'kamar ' + kelas;
+  li.innerHTML = '<span class="no"></span><span class="status"></span><p class="harga"></p><p class="fasilitas"></p>';
+  li.querySelector('.no').textContent = k.no;
+  li.querySelector('.status').textContent = teks;
+  li.querySelector('.harga').textContent = rp(k.h1) + ' per bulan (1 orang), ' + rp(k.h2) + ' (2 orang)';
+  const f = li.querySelector('.fasilitas');
+  if (k.fasilitas) f.textContent = k.fasilitas; else f.remove();
+  if (kelas === 'kosong' || kelas === 'segera') {
+    const a = document.createElement('a');
+    a.className = 'wa'; a.target = '_blank'; a.rel = 'noopener';
+    a.textContent = 'Tanya kamar ' + k.no + ' via WhatsApp';
+    a.href = wa('Halo, saya tertarik dengan kamar ' + k.no + ' di ' + KONFIG.namaKost + '. ' +
+      (kelas === 'segera' && k.tersedia ? 'Katanya kosong mulai ' + tgl(k.tersedia) + '. ' : '') + 'Apakah bisa survei?');
+    li.appendChild(a);
+  }
+  return li;
+}
+
+async function muat() {
+  $('nama').textContent = KONFIG.namaKost;
+  $('alamat').textContent = KONFIG.alamat;
+  if (KONFIG.foto.length) {
+    $('foto').hidden = false;
+    KONFIG.foto.forEach(s => { const li = document.createElement('li'), im = new Image(); im.src = s; im.alt = 'Foto ' + KONFIG.namaKost; im.loading = 'lazy'; li.appendChild(im); $('foto').appendChild(li); });
+  }
+  if (KONFIG.mapsUrl) $('peta').innerHTML = '<a href="' + KONFIG.mapsUrl + '" target="_blank" rel="noopener">Lihat lokasi di Google Maps</a>';
+  try {
+    const res = await fetch(KONFIG.csvUrl + (KONFIG.csvUrl.includes('?') ? '&' : '?') + 't=' + Date.now());
+    if (!res.ok) throw new Error(res.status);
+    const [, ...data] = parseCSV(await res.text());
+    const kamar = data.filter(r => r[0]).map(r => ({ no: r[0], status: r[1], tersedia: r[2], h1: r[3], h2: r[4], fasilitas: r[5], diperbarui: r[6] }));
+    const urut = { 'Kosong': 0, 'Segera kosong': 1, 'Terisi': 2, 'Perbaikan': 3 };
+    kamar.sort((a, b) => (urut[a.status] ?? 9) - (urut[b.status] ?? 9) || (a.tersedia || '').localeCompare(b.tersedia || '') || a.no - b.no);
+    const kosong = kamar.filter(k => k.status === 'Kosong').length, segera = kamar.filter(k => k.status === 'Segera kosong').length;
+    if (kosong || segera) {
+      const bagian = [];
+      if (kosong) bagian.push(kosong + ' kamar kosong');
+      if (segera) bagian.push(segera + ' kamar segera kosong');
+      $('ringkas').textContent = bagian.join(', ') + '.';
+    } else {
+      $('ringkas').innerHTML = 'Saat ini semua kamar terisi. <a href="' + wa('Halo, saya ingin masuk daftar tunggu kamar di ' + KONFIG.namaKost + '.') + '">Masuk daftar tunggu via WhatsApp</a>.';
+    }
+    kamar.forEach(k => $('daftar').appendChild(kartu(k)));
+    const d = kamar[0] && kamar[0].diperbarui;
+    if (d) $('update').textContent = 'Diperbarui ' + tgl(d.slice(0, 10)) + ', pukul ' + d.slice(11) + '.';
+  } catch (e) {
+    $('ringkas').className = 'ringkas pesan';
+    $('ringkas').innerHTML = 'Ketersediaan belum bisa dimuat. Silakan <a href="' + wa('Halo, apakah ada kamar kosong di ' + KONFIG.namaKost + '?') + '">tanya langsung via WhatsApp</a>.';
+  }
+}
+muat();
+</script>
+</body>
+</html>
